@@ -34,7 +34,7 @@ class TVNotSupportedError(ValueError):
         self.persist = persist
 
 
-def activate_tv_code(cookie_dict, code):
+def activate_tv_code(cookie_dict, code, on_diag=None):
     """
     Kết nối tới Chrome remote trên Browserless.io để kích hoạt TV.
     Raises ValueError nếu cookie chết hoặc mã sai.
@@ -142,32 +142,43 @@ def activate_tv_code(cookie_dict, code):
             
             # === Bước 5: Chờ kết quả ===
             page.wait_for_timeout(6000)
-            
-            # Kiểm tra lỗi hiển thị
+
+            # Thu thập trạng thái sau khi submit (gửi admin qua on_diag) để chẩn đoán
+            # "thành công ảo" và nhận diện đúng trang thành công thật của UI mới.
+            url_raw = page.url
+            url = url_raw.lower()
+            has_rdv = (page.query_selector('[data-uia="rendezvousCodeEntry"]') is not None
+                       or page.query_selector('input[name="rendezvousCode"]') is not None)
+            has_pin = page.query_selector('input[data-uia="pin-number-0"]') is not None
+            has_continue = page.query_selector('button[data-uia="continue-button"]') is not None
+            try:
+                body_text = page.evaluate("() => (document.body ? document.body.innerText : '')") or ""
+            except Exception:
+                body_text = ""
+            snippet = " ".join(body_text.split())[:300]
+            if on_diag:
+                try:
+                    on_diag(f"url={url_raw}\nrdv_input={has_rdv} pin={has_pin} continue_btn={has_continue}\ntext={snippet}")
+                except Exception:
+                    pass
+
+            # Lỗi hiển thị (UI cũ)
             err_el = page.query_selector('div[data-uia="witcher-code-input-error"]')
             if err_el:
                 err_text = err_el.inner_text().strip()
                 if err_text:
                     raise ValueError(f"Invalid TV Code: {err_text}")
-            
-            url = page.url.lower()
-            
-            # Thành công: redirect sang success/browse
-            if "success" in url or "browse" in url or "tv/out" in url:
-                return True
-            
-            # Bị redirect về login sau khi submit → tài khoản không hỗ trợ TV
-            # (cookie vẫn sống vì đã qua bước check /account) → bỏ qua, không xóa.
+
+            # Bị đẩy về login sau khi submit → tài khoản không hỗ trợ TV.
             if "login" in url and "/tv" not in url:
                 raise TVNotSupportedError("Account rejected for TV feature.")
-            
-            # Ô nhập mã VẪN còn (cả UI mới lẫn cũ) → mã sai/hết hạn.
-            form_el = (page.query_selector('input[name="rendezvousCode"]')
-                       or page.query_selector('input[data-uia="pin-number-0"]'))
-            if form_el:
+
+            # VẪN ở trang nhập mã tv8 (URL còn 'tv8' HOẶC còn component nhập mã) → CHƯA xong.
+            # Tuyệt đối KHÔNG báo thành công ở đây — đây chính là nguồn "thành công ảo".
+            if ("tv8" in url) or has_rdv or has_pin:
                 raise ValueError("Invalid TV Code: Code is invalid or expired (5 min limit).")
-            
-            # Form biến mất → thành công!
+
+            # Đã RỜI hẳn trang nhập mã tv8 và không phải login → coi là thành công.
             return True
         
         finally:
