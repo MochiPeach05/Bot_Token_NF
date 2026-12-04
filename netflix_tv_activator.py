@@ -34,7 +34,7 @@ class TVNotSupportedError(ValueError):
         self.persist = persist
 
 
-def activate_tv_code(cookie_dict, code, on_diag=None):
+def activate_tv_code(cookie_dict, code):
     """
     Kết nối tới Chrome remote trên Browserless.io để kích hoạt TV.
     Raises ValueError nếu cookie chết hoặc mã sai.
@@ -143,28 +143,11 @@ def activate_tv_code(cookie_dict, code, on_diag=None):
             # === Bước 5: Chờ kết quả ===
             page.wait_for_timeout(6000)
 
-            # Thu thập trạng thái sau khi submit (gửi admin qua on_diag) để chẩn đoán
-            # "thành công ảo" và nhận diện đúng trang thành công thật của UI mới.
-            url_raw = page.url
-            url = url_raw.lower()
+            # Trạng thái sau khi submit, dùng để phán định kết quả (độc lập ngôn ngữ).
+            url = page.url.lower()
             has_rdv = (page.query_selector('[data-uia="rendezvousCodeEntry"]') is not None
                        or page.query_selector('input[name="rendezvousCode"]') is not None)
             has_pin = page.query_selector('input[data-uia="pin-number-0"]') is not None
-            has_continue = page.query_selector('button[data-uia="continue-button"]') is not None
-            try:
-                body_text = page.evaluate("() => (document.body ? document.body.innerText : '')") or ""
-            except Exception:
-                body_text = ""
-            try:
-                uia_list = page.evaluate("() => Array.from(document.querySelectorAll('[data-uia]')).map(e => e.getAttribute('data-uia')).slice(0, 50)") or []
-            except Exception:
-                uia_list = []
-            snippet = " ".join(body_text.split())[:300]
-            if on_diag:
-                try:
-                    on_diag(f"url={url_raw}\nrdv_input={has_rdv} pin={has_pin} continue_btn={has_continue}\ndata-uia={uia_list}\ntext={snippet}")
-                except Exception:
-                    pass
 
             # Lỗi hiển thị (UI cũ)
             err_el = page.query_selector('div[data-uia="witcher-code-input-error"]')

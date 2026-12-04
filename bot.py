@@ -95,16 +95,6 @@ def is_admin(user_id):
     return user_id == ADMIN_ID
 
 
-def send_tv_diag(text):
-    """Gửi diag TV cho admin (TẠM THỜI, để chẩn đoán 'thành công ảo' ở /tv). Chỉ admin thấy."""
-    if not ADMIN_ID:
-        return
-    try:
-        bot.send_message(ADMIN_ID, "🔎 TV diag (sau khi submit mã):\n" + str(text)[:3500])
-    except Exception:
-        pass
-
-
 # --- Rate Limiter (in-memory, 30s cooldown) ---
 _last_usage = {}  # {user_id: timestamp}
 RATE_LIMIT_SECONDS = 30
@@ -705,7 +695,7 @@ def tv_command(message):
                         _respond(t(user_id, "tv_no_supported"))
                         return
                     try:
-                        tv_activator.activate_tv_code(cookie_doc['cookie_data'], tv_code, on_diag=send_tv_diag)
+                        tv_activator.activate_tv_code(cookie_doc['cookie_data'], tv_code)
                         # Thành công → ghi nhớ cookie này HỖ TRỢ TV để ưu tiên lần sau.
                         db.set_cookie_tv_supported(cookie_doc['_id'], True)
                         # Admin KHÔNG bị tính lượt
