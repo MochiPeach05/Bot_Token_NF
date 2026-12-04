@@ -155,10 +155,14 @@ def activate_tv_code(cookie_dict, code, on_diag=None):
                 body_text = page.evaluate("() => (document.body ? document.body.innerText : '')") or ""
             except Exception:
                 body_text = ""
+            try:
+                uia_list = page.evaluate("() => Array.from(document.querySelectorAll('[data-uia]')).map(e => e.getAttribute('data-uia')).slice(0, 50)") or []
+            except Exception:
+                uia_list = []
             snippet = " ".join(body_text.split())[:300]
             if on_diag:
                 try:
-                    on_diag(f"url={url_raw}\nrdv_input={has_rdv} pin={has_pin} continue_btn={has_continue}\ntext={snippet}")
+                    on_diag(f"url={url_raw}\nrdv_input={has_rdv} pin={has_pin} continue_btn={has_continue}\ndata-uia={uia_list}\ntext={snippet}")
                 except Exception:
                     pass
 
